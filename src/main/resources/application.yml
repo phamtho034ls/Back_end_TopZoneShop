@@ -13,6 +13,9 @@ spring:
           time_zone: UTC
   flyway:
     locations: classpath:db/migration
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
 
 app:
   jwt:

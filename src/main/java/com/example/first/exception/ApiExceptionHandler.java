@@ -40,7 +40,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
       HttpHeaders headers, HttpStatusCode status, WebRequest request) {
     Map<String, String> errors = new LinkedHashMap<>();
-    ex.getBindingResult().getFieldErrors().forEach(f -> errors.putIfAbsent(f.getField(), f.getDefaultMessage()));
+    // A cross-field @AssertTrue isXValid() getter is reported under field "x".
+    ex.getBindingResult().getFieldErrors()
+        .forEach(f -> errors.putIfAbsent(f.getField().replaceFirst("Valid$", ""), f.getDefaultMessage()));
     ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ");
     pd.setProperty("errors", errors);
     return handleExceptionInternal(ex, pd, headers, status, request);
