@@ -41,16 +41,20 @@ public class AuthService {
   }
 
   public TokenResponse login(LoginRequest req) {
-    attempts.check(req.email());
-    Optional<AppUser> user = users.findByEmail(req.email().strip()).filter(AppUser::isEnabled);
+    Optional<AppUser> found = users.findByEmail(req.email().strip());
+    // The DB matches emails case- and accent-insensitively, so every variant that resolves to an
+    // account must share that account's counter; unknown emails fall back to the input.
+    String lockKey = found.map(AppUser::getEmail).orElse(req.email());
+    attempts.check(lockKey);
+    Optional<AppUser> user = found.filter(AppUser::isEnabled);
     // BCrypt only reads 72 bytes; longer input is never a valid password here.
     boolean fits = req.password().getBytes(StandardCharsets.UTF_8).length <= 72;
     boolean ok = passwordEncoder.matches(fits ? req.password() : "", user.map(AppUser::getPasswordHash).orElse(dummyHash));
     if (user.isEmpty() || !fits || !ok) {
-      attempts.failed(req.email());
+      attempts.failed(lockKey);
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email hoặc mật khẩu không đúng");
     }
-    attempts.succeeded(req.email());
+    attempts.succeeded(lockKey);
 
     AppUser u = user.get();
     Instant now = Instant.now();

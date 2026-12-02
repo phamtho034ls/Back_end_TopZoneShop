@@ -90,6 +90,21 @@ class AuthApiTest {
     login("LOCKED@test.local", PASSWORD).andExpect(status().isTooManyRequests()); // case variants share the lock
   }
 
+  @Test void lockIsSharedByAccentAndCaseVariants() throws Exception {
+    // The users.email collation is accent- and case-insensitive: all of these resolve to one account.
+    // Own user, so its lock cannot touch lockedAfterFiveFailures or the admin (ruling R3).
+    AppUser u = new AppUser();
+    u.setEmail("variant@test.local");
+    u.setFullName("Variant");
+    u.setPasswordHash(passwordEncoder.encode(PASSWORD));
+    users.save(u);
+    for (String variant : new String[] {"váriánt@test.local", "VARIANT@test.local", "variànt@test.local",
+        "vâriant@tést.local", "Väriant@test.local"}) {
+      login(variant, "wrong-password").andExpect(status().isUnauthorized());
+    }
+    login("variant@test.local", PASSWORD).andExpect(status().isTooManyRequests());
+  }
+
   @Test void foreignOrExpiredToken_unauthorized() throws Exception {
     mvc.perform(get("/api/v1/admin/categories")
             .header("Authorization", "Bearer " + Tokens.mint(Tokens.foreignEncoder(), "ADMIN")))
