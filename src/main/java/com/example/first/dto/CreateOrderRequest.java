@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.TreeMap;
 
-// Cross-field rules are isXValid() getters; ApiExceptionHandler reports them under "x".
+// Cross-field rules are isXValid() getters; ApiExceptionHandler.FIELD_ALIASES reports them under "x".
 public record CreateOrderRequest(
     @NotBlank @Size(min = 2, max = 150) String customerName,
     @NotNull @Pattern(regexp = "^(0|\\+84)(3|5|7|8|9)\\d{8}$", message = "Số điện thoại không hợp lệ") String customerPhone,

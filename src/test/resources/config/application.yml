@@ -4,5 +4,5 @@ app:
   cors:
     allowed-origins: http://localhost:3000
   admin:
-    email: ""
-    password: ""
+    email: admin@test.local
+    password: correct-horse-1

@@ -109,6 +109,16 @@ class OrderApiTest {
         .andExpect(status().isCreated());
   }
 
+  @Test void unknownEnumValue_badRequestWithField() throws Exception {
+    place(body("FOO", null, "0912345678", "[{\"variantId\":1,\"quantity\":1}]"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+        .andExpect(jsonPath("$.errors.deliveryMethod").isNotEmpty());
+    place(body("[{\"variantId\":1,\"quantity\":\"abc\"}]"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors['items[0].quantity']").isNotEmpty());
+  }
+
   @Test void invalidPhone() throws Exception {
     place(body("DELIVERY", "12 Lê Lợi, Q.1", "12345", "[{\"variantId\":1,\"quantity\":1}]"))
         .andExpect(status().isBadRequest())
