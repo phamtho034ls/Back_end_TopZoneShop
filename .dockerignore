@@ -1,0 +1,9 @@
+target
+.git
+.idea
+.vscode
+.superpowers
+.claude
+deploy
+.env
+*.md
