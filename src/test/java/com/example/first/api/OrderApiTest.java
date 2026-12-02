@@ -14,6 +14,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -175,12 +176,21 @@ class OrderApiTest {
       }
       start.countDown();
       List<Integer> statuses = new ArrayList<>();
-      for (Future<Integer> f : futures) statuses.add(f.get());
+      for (Future<Integer> f : futures) statuses.add(f.get(30, TimeUnit.SECONDS));
       statuses.sort(null);
       assertThat(statuses).containsExactly(201, 409);
     } finally {
       pool.shutdownNow();
     }
     assertThat(stock(1)).isZero();
+    assertThat(jdbc.queryForObject("select count(*) from orders", Integer.class)).isEqualTo(1);
+  }
+
+  @Test void blankEmailStoredAsNull() throws Exception {
+    for (String email : new String[] {"\"\"", "\"   \""}) {
+      place(body("[{\"variantId\":5,\"quantity\":1}]").replace("\"customerEmail\":null", "\"customerEmail\":" + email))
+          .andExpect(status().isCreated());
+    }
+    assertThat(jdbc.queryForObject("select count(*) from orders where customer_email is null", Integer.class)).isEqualTo(2);
   }
 }

@@ -24,6 +24,10 @@ public record CreateOrderRequest(
     @Size(max = 1000) String note,
     @NotNull @Size(min = 1, max = 20) List<@NotNull @Valid Item> items) {
 
+  public CreateOrderRequest {
+    customerEmail = customerEmail == null || customerEmail.isBlank() ? null : customerEmail.strip();
+  }
+
   public record Item(@NotNull Long variantId, @Min(1) @Max(10) int quantity) {}
 
   @AssertTrue(message = "Cần địa chỉ giao hàng")

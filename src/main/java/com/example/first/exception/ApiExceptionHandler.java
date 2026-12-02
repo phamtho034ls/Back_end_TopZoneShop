@@ -6,7 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -77,6 +79,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       return badRequest(ex, Map.of(path(mie), "Giá trị không hợp lệ"), headers, status, request);
     }
     return super.handleHttpMessageNotReadable(ex, headers, status, request);
+  }
+
+  // Deadlock victim or lock-wait timeout: nothing was committed, the client may retry.
+  @ExceptionHandler({PessimisticLockingFailureException.class, CannotAcquireLockException.class})
+  ProblemDetail lockFailure(Exception e) {
+    log.warn("Lock failure", e);
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Hệ thống đang bận, vui lòng thử lại");
   }
 
   @ExceptionHandler(Exception.class)

@@ -34,7 +34,9 @@ public class ShopOrder {
   @UpdateTimestamp @Column(nullable = false)
   private Instant updatedAt;
 
+  // Ascending variantId: cancel-restock locks variants in the same order as checkout (no deadlock).
   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+  @OrderBy("variantId")
   private List<OrderItem> items = new ArrayList<>();
 
   public Long getId() { return id; }
