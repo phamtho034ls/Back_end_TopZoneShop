@@ -1,0 +1,8 @@
+app:
+  jwt:
+    secret: test-only-secret-test-only-secret-test-only
+  cors:
+    allowed-origins: http://localhost:3000
+  admin:
+    email: ""
+    password: ""

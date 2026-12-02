@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3307/topzone
+    username: topzone
+    password: topzone
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev-seed
+
+app:
+  jwt:
+    secret: "dev-only-secret-dev-only-secret-dev-only-secret-"  # dev only
+  cors:
+    allowed-origins: http://localhost:3000
+  admin:
+    email: admin@local.test
+    password: admin12345
+
+springdoc:
+  api-docs:
+    enabled: true
