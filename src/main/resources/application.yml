@@ -26,6 +26,7 @@ app:
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+    reset-password: ${ADMIN_RESET_PASSWORD:false}
 
 management:
   endpoints:

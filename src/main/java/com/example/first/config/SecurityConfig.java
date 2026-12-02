@@ -11,9 +11,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -41,11 +45,19 @@ public class SecurityConfig {
 						.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 						.anyRequest().denyAll())
 				.oauth2ResourceServer(o -> o
+						.bearerTokenResolver(adminOnlyBearerTokenResolver())
 						.jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter))
 						.authenticationEntryPoint(unauthorized)
 						.accessDeniedHandler(forbidden))
 				.exceptionHandling(e -> e.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
 				.build();
+	}
+
+	// Public endpoints (incl. /auth/login) ignore the header, so a stale token left in the client never 401s them.
+	private static BearerTokenResolver adminOnlyBearerTokenResolver() {
+		RequestMatcher admin = PathPatternRequestMatcher.withDefaults().matcher("/api/v1/admin/**");
+		DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+		return req -> admin.matches(req) ? delegate.resolve(req) : null;
 	}
 
 	@Bean

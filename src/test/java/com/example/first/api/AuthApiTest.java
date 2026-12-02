@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.first.TestcontainersConfig;
 import com.example.first.config.AdminBootstrap;
+import com.example.first.config.AppProperties;
 import com.example.first.entity.AppUser;
 import com.example.first.repository.AppUserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -112,6 +113,27 @@ class AuthApiTest {
     mvc.perform(get("/api/v1/admin/categories")
             .header("Authorization", "Bearer " + Tokens.mint(jwtEncoder, Instant.now().minusSeconds(3600), "ADMIN")))
         .andExpect(status().isUnauthorized());
+  }
+
+  @Test void staleBearerIgnoredOutsideAdmin() throws Exception {
+    String expired = Tokens.mint(jwtEncoder, Instant.now().minusSeconds(3600), "ADMIN");
+    for (String token : new String[] {"garbage", expired}) {
+      mvc.perform(post("/api/v1/auth/login").header("Authorization", "Bearer " + token)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(ADMIN, PASSWORD)))
+          .andExpect(status().isOk());
+      mvc.perform(get("/api/v1/categories").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+      mvc.perform(get("/api/v1/admin/categories").header("Authorization", "Bearer " + token))
+          .andExpect(status().isUnauthorized());
+    }
+  }
+
+  @Test void resetPasswordFlagRotatesExistingAdmin() throws Exception {
+    var props = new AppProperties(null, null, new AppProperties.Admin(ADMIN, "brand-new-pass-2", true));
+    new AdminBootstrap(props, users, passwordEncoder).run(null);
+    login(ADMIN, PASSWORD).andExpect(status().isUnauthorized());
+    login(ADMIN, "brand-new-pass-2").andExpect(status().isOk());
+    assertThat(jdbc.queryForObject("select count(*) from users", Integer.class)).isEqualTo(1);
   }
 
   @Test void corsPreflight() throws Exception {

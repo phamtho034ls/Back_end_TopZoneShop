@@ -10,7 +10,10 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** Creates the first ADMIN from app.admin.* when that email has no account yet. */
+/**
+ * Creates the first ADMIN from app.admin.* when that email has no account yet. With app.admin.reset-password
+ * it instead overwrites that account's password on every startup (rotation; unset it after use).
+ */
 @Component
 public class AdminBootstrap implements ApplicationRunner {
   private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
@@ -33,7 +36,15 @@ public class AdminBootstrap implements ApplicationRunner {
     if (password == null || password.length() < 10) {
       throw new IllegalStateException("ADMIN_PASSWORD must be at least 10 characters");
     }
-    if (users.findByEmail(email.strip()).isPresent()) return;
+    var existing = users.findByEmail(email.strip());
+    if (existing.isPresent()) {
+      if (props.admin().resetPassword()) {
+        existing.get().setPasswordHash(passwordEncoder.encode(password));
+        users.save(existing.get());
+        log.warn("ADMIN_RESET_PASSWORD: admin password overwritten; unset the flag now");
+      }
+      return;
+    }
     AppUser admin = new AppUser();
     admin.setEmail(email.strip());
     admin.setFullName("Administrator");

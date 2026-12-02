@@ -14,6 +14,6 @@ public record AppProperties(Jwt jwt, Cors cors, Admin admin) {
 	public record Cors(List<String> allowedOrigins) {
 	}
 
-	public record Admin(String email, String password) {
+	public record Admin(String email, String password, boolean resetPassword) {
 	}
 }

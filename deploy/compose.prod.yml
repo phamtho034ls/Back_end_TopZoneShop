@@ -34,6 +34,7 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?set CORS_ALLOWED_ORIGINS}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      ADMIN_RESET_PASSWORD: ${ADMIN_RESET_PASSWORD:-false}
 
   # TODO: enable once the Next.js frontend exists (build from the future frontend/Dockerfile,
   # port 3000, runtime env API_URL=http://backend:8080, NEXT_PUBLIC_* as build args).
