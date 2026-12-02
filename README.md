@@ -22,9 +22,18 @@ Prod không có seed.
 | `JWT_SECRET` | có | tối thiểu 32 byte, `openssl rand -base64 48` |
 | `JWT_TTL` | không | mặc định `PT1H`. Không để dòng `JWT_TTL=` rỗng trong file env; hãy xóa hoặc comment |
 | `CORS_ALLOWED_ORIGINS` | có | origin của frontend, phân cách bằng dấu phẩy |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | có ở prod | mật khẩu tối thiểu 10 ký tự, nếu không app không khởi động |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | có ở prod | mật khẩu tối thiểu 10 ký tự, nếu không app không khởi động. Chỉ dùng ở **lần khởi động đầu tiên**: admin chỉ được tạo khi email chưa có tài khoản, đổi `ADMIN_PASSWORD` về sau không có tác dụng |
+| `ADMIN_RESET_PASSWORD` | không | mặc định `false`. `true` thì mỗi lần khởi động ghi đè mật khẩu của admin `ADMIN_EMAIL` bằng `ADMIN_PASSWORD` |
 
-Compose prod còn dùng `DOMAIN` và `MYSQL_ROOT_PASSWORD` (xem `deploy/.env.example`).
+Compose prod còn dùng `DOMAIN` và `MYSQL_ROOT_PASSWORD` (xem `deploy/.env.example`). Các secret trong file mẫu để trống có chủ ý: compose từ chối khởi động cho tới khi điền đủ (`openssl rand -base64 48`).
+
+### Đổi mật khẩu admin
+
+1. Đặt `ADMIN_PASSWORD=<mật khẩu mới>` và `ADMIN_RESET_PASSWORD=true` trong `deploy/.env`.
+2. `docker compose -f deploy/compose.prod.yml --env-file deploy/.env up -d backend` (log có dòng `ADMIN_RESET_PASSWORD: admin password overwritten`).
+3. **Xóa `ADMIN_RESET_PASSWORD` (hoặc đặt `false`) rồi khởi động lại**, nếu không mỗi lần restart sẽ ghi đè mật khẩu.
+
+JWT đã cấp không bị thu hồi: sau khi đổi mật khẩu, khóa (`enabled=false`) hoặc hạ quyền một tài khoản, token cũ vẫn dùng được tới hết hạn (`JWT_TTL`, mặc định 1 giờ). Cần cắt ngay thì đổi `JWT_SECRET` (mọi phiên đăng nhập đều mất).
 
 ## Deploy (Docker + Caddy TLS)
 
@@ -42,7 +51,7 @@ curl https://$DOMAIN/actuator/health    # {"status":"UP"}
 ## Backup / restore
 
 ```bash
-deploy/backup.sh    # -> deploy/backups/topzone-YYYYmmdd-HHMM.sql.gz, xóa bản cũ hơn 14 ngày
+deploy/backup.sh    # -> deploy/backups/topzone-YYYYmmdd-HHMM.sql.gz (quyền 600), xóa bản cũ hơn 14 ngày
 ```
 
 Cron hằng ngày lúc 02:30:

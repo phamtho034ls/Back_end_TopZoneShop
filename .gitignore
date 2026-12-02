@@ -35,3 +35,4 @@ build/
 # Deploy
 deploy/.env
 deploy/backups/
+.env
