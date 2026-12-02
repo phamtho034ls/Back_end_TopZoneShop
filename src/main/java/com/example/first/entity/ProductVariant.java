@@ -5,11 +5,14 @@ import java.time.Instant;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
+// Only changed columns are written, so a product save never rewrites stock that orders changed meanwhile.
 @Entity
+@DynamicUpdate
 @Table(name = "product_variants")
 public class ProductVariant {
   @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

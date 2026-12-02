@@ -29,7 +29,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   private static final Map<String, String> FIELD_ALIASES = Map.of(
       "shippingAddressValid", "shippingAddress",
       "itemsValid", "items",
-      "slugValid", "slug");
+      "slugValid", "slug",
+      "stockValid", "stock",
+      "deltaValid", "delta");
 
   @ExceptionHandler(NotFoundException.class)
   ProblemDetail notFound(NotFoundException e) {
@@ -63,7 +65,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpHeaders headers, HttpStatusCode status, WebRequest request) {
     Map<String, String> errors = new LinkedHashMap<>();
     ex.getBindingResult().getFieldErrors()
-        .forEach(f -> errors.putIfAbsent(FIELD_ALIASES.getOrDefault(f.getField(), f.getField()), f.getDefaultMessage()));
+        .forEach(f -> errors.putIfAbsent(alias(f.getField()), f.getDefaultMessage()));
     return badRequest(ex, errors, headers, status, request);
   }
 
@@ -88,6 +90,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ");
     pd.setProperty("errors", errors);
     return handleExceptionInternal(ex, pd, headers, status, request);
+  }
+
+  /** variants[0].stockValid -> variants[0].stock: only the last path segment is aliased. */
+  private static String alias(String field) {
+    int i = field.lastIndexOf('.') + 1;
+    String last = field.substring(i);
+    return field.substring(0, i) + FIELD_ALIASES.getOrDefault(last, last);
   }
 
   /** items[0].quantity style path. */

@@ -50,10 +50,10 @@ public class AdminOrderService {
     if (next == CANCELLED) {
       // Items with a null variantId (variant deleted) have nothing to restock.
       for (OrderItem i : o.getItems()) {
-        if (i.getVariantId() != null) variants.incrementStock(i.getVariantId(), i.getQuantity());
+        if (i.getVariantId() != null) variants.adjustStock(i.getVariantId(), i.getQuantity());
       }
     }
-    // incrementStock clears the persistence context, so re-read for the response.
+    // adjustStock clears the persistence context, so re-read for the response.
     return AdminOrderResponse.from(orders.findByCode(code).orElseThrow());
   }
 }

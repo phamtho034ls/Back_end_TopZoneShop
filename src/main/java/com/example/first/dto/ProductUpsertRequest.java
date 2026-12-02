@@ -4,10 +4,10 @@ import com.example.first.entity.ProductStatus;
 import com.example.first.service.Slugs;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
@@ -30,10 +30,18 @@ public record ProductUpsertRequest(
       @Size(max = 50) String colorName,
       @Pattern(regexp = "#[0-9A-Fa-f]{6}") String colorHex,
       @Size(max = 20) String storage,
-      @Min(0) long price,
-      @Min(0) Long compareAtPrice,
-      @Min(0) int stock,
-      boolean active) {}
+      @NotNull @PositiveOrZero Long price,
+      @PositiveOrZero Long compareAtPrice,
+      // Applied only when creating the variant (id == null); existing stock changes via stock-adjustments.
+      @PositiveOrZero Integer stock,
+      @NotNull Boolean active) {
+
+    // Reported as "variants[i].stock" via ApiExceptionHandler.FIELD_ALIASES.
+    @AssertTrue(message = "Cần nhập tồn kho cho biến thể mới")
+    public boolean isStockValid() {
+      return id != null || stock != null;
+    }
+  }
 
   /** The given slug, or one derived from the name, normalized by {@link Slugs#toSlug}. */
   public String effectiveSlug() {

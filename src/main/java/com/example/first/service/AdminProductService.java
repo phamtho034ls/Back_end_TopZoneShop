@@ -3,13 +3,16 @@ package com.example.first.service;
 import com.example.first.dto.AdminProductResponse;
 import com.example.first.dto.PageResponse;
 import com.example.first.dto.ProductUpsertRequest;
+import com.example.first.dto.StockResponse;
 import com.example.first.entity.Product;
 import com.example.first.entity.ProductImage;
 import com.example.first.entity.ProductStatus;
 import com.example.first.entity.ProductVariant;
+import com.example.first.exception.ConflictException;
 import com.example.first.exception.NotFoundException;
 import com.example.first.repository.CategoryRepository;
 import com.example.first.repository.ProductRepository;
+import com.example.first.repository.ProductVariantRepository;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -24,10 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminProductService {
   private final ProductRepository products;
   private final CategoryRepository categories;
+  private final ProductVariantRepository variants;
 
-  public AdminProductService(ProductRepository products, CategoryRepository categories) {
+  public AdminProductService(ProductRepository products, CategoryRepository categories,
+      ProductVariantRepository variants) {
     this.products = products;
     this.categories = categories;
+    this.variants = variants;
   }
 
   // Slug/SKU uniqueness is enforced by the DB; the violation surfaces as 409 via ApiExceptionHandler.
@@ -41,6 +47,15 @@ public class AdminProductService {
     Product p = find(id);
     apply(p, req);
     return AdminProductResponse.from(products.saveAndFlush(p));
+  }
+
+  /** Atomic relative change, so concurrent orders/cancels are never overwritten. */
+  public StockResponse adjustStock(Long variantId, int delta) {
+    if (variants.adjustStock(variantId, delta) == 0) {
+      if (!variants.existsById(variantId)) throw new NotFoundException("Không tìm thấy biến thể");
+      throw new ConflictException("Tồn kho không đủ để giảm " + -delta);
+    }
+    return new StockResponse(variantId, variants.findById(variantId).orElseThrow().getStock());
   }
 
   public void archive(Long id) {
@@ -92,6 +107,7 @@ public class AdminProductService {
       if (in.id() == null) {
         v = new ProductVariant();
         v.setProduct(p);
+        v.setStock(in.stock());
         p.getVariants().add(v);
       } else {
         v = existing.get(in.id());
@@ -104,7 +120,6 @@ public class AdminProductService {
       v.setStorage(in.storage());
       v.setPrice(in.price());
       v.setCompareAtPrice(in.compareAtPrice());
-      v.setStock(in.stock());
       v.setActive(in.active());
     }
     // Never deleted: order items keep pointing at them.

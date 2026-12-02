@@ -110,6 +110,55 @@ class AdminProductApiTest {
         .andExpect(jsonPath("$.items[0].slug").value("ip-a"));
   }
 
+  int stock(long variantId) {
+    return jdbc.queryForObject("select stock from product_variants where id = ?", Integer.class, variantId);
+  }
+
+  ResultActions adjust(long variantId, String json) throws Exception {
+    return asAdmin(post("/api/v1/admin/variants/" + variantId + "/stock-adjustments")
+        .contentType(MediaType.APPLICATION_JSON).content(json));
+  }
+
+  @Test void putIgnoresStockOfExistingVariants() throws Exception {
+    mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(OrderApiTest.body(
+        "[{\"variantId\":1,\"quantity\":2}]"))).andExpect(status().isCreated());
+    assertThat(stock(1)).isEqualTo(1);
+    // A stale admin form still says stock 3; only the price change may land.
+    update(1, product("\"slug\":\"ip-a\",", "iPhone A", variant("\"id\":1,", "IPA-1", 19000000, 3, true)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.variants[?(@.id==1)].stock").value(1))
+        .andExpect(jsonPath("$.variants[?(@.id==1)].price").value(19000000));
+    assertThat(stock(1)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("select price from product_variants where id = 1", Long.class)).isEqualTo(19000000L);
+  }
+
+  @Test void missingVariantFields_badRequest() throws Exception {
+    create(product("", "Thiếu giá", "{\"sku\":\"NP-1\",\"stock\":1,\"active\":true}"))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors['variants[0].price']").isNotEmpty());
+    create(product("", "Thiếu active", "{\"sku\":\"NA-1\",\"price\":1000,\"stock\":1}"))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors['variants[0].active']").isNotEmpty());
+    create(product("", "Thiếu tồn kho", "{\"sku\":\"NS-1\",\"price\":1000,\"active\":true}"))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors['variants[0].stock']").isNotEmpty());
+    // Existing variants may omit stock (it is ignored anyway).
+    update(4, product("\"slug\":\"loa-x\",", "Loa X", "{\"id\":5,\"sku\":\"LOAX-1\",\"price\":5000000,\"active\":true}"))
+        .andExpect(status().isOk());
+    assertThat(stock(5)).isEqualTo(5);
+  }
+
+  @Test void stockAdjustments() throws Exception {
+    adjust(1, "{\"delta\":5}").andExpect(status().isOk())
+        .andExpect(jsonPath("$.variantId").value(1)).andExpect(jsonPath("$.stock").value(8));
+    assertThat(stock(1)).isEqualTo(8);
+    adjust(5, "{\"delta\":-10}").andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+    assertThat(stock(5)).isEqualTo(5);
+    adjust(999, "{\"delta\":1}").andExpect(status().isNotFound());
+    adjust(1, "{\"delta\":0}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.delta").isNotEmpty());
+    adjust(1, "{\"delta\":100001}").andExpect(status().isBadRequest());
+    adjust(1, "{}").andExpect(status().isBadRequest());
+    assertThat(stock(1)).isEqualTo(8);
+  }
+
   @Test void listFilters() throws Exception {
     asAdmin(get("/api/v1/admin/products")).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(4));
     asAdmin(get("/api/v1/admin/products?status=DRAFT")).andExpect(jsonPath("$.totalItems").value(1));

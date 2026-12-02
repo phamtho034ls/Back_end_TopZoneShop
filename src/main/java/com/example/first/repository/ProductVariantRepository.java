@@ -11,9 +11,10 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
   @Query("update ProductVariant v set v.stock = v.stock - :qty where v.id = :id and v.stock >= :qty")
   int decrementStock(@Param("id") Long id, @Param("qty") int qty);
 
+  /** 0 rows when the variant is unknown or the result would go negative. */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query("update ProductVariant v set v.stock = v.stock + :qty where v.id = :id")
-  int incrementStock(@Param("id") Long id, @Param("qty") int qty);
+  @Query("update ProductVariant v set v.stock = v.stock + :delta where v.id = :id and v.stock + :delta >= 0")
+  int adjustStock(@Param("id") Long id, @Param("delta") int delta);
 
   boolean existsBySku(String sku);
 }
