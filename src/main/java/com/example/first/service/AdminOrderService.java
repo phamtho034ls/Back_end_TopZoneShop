@@ -40,7 +40,8 @@ public class AdminOrderService {
   }
 
   public AdminOrderResponse changeStatus(String code, OrderStatus next) {
-    ShopOrder o = orders.findByCode(code).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+    ShopOrder o = orders.findByCodeForUpdate(code)
+        .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
     if (!TRANSITIONS.getOrDefault(o.getStatus(), Set.of()).contains(next)) {
       throw new ConflictException("Không thể chuyển đơn từ " + o.getStatus() + " sang " + next);
     }

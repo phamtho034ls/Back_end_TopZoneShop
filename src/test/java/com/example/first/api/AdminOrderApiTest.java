@@ -8,6 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.first.TestcontainersConfig;
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -81,6 +88,29 @@ class AdminOrderApiTest {
     setStatus(code, "CANCELLED").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
     assertThat(stock(1)).isEqualTo(3);
     setStatus(code, "CANCELLED").andExpect(status().isConflict()); // no double restock
+    assertThat(stock(1)).isEqualTo(3);
+  }
+
+  @Test void concurrentCancel_restocksOnce() throws Exception {
+    String code = place("0912345678", 1, 2);
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      List<Future<Integer>> futures = new ArrayList<>();
+      for (int i = 0; i < 2; i++) {
+        futures.add(pool.submit(() -> {
+          start.await();
+          return setStatus(code, "CANCELLED").andReturn().getResponse().getStatus();
+        }));
+      }
+      start.countDown();
+      List<Integer> statuses = new ArrayList<>();
+      for (Future<Integer> f : futures) statuses.add(f.get(30, TimeUnit.SECONDS));
+      statuses.sort(null);
+      assertThat(statuses).containsExactly(200, 409);
+    } finally {
+      pool.shutdownNow();
+    }
     assertThat(stock(1)).isEqualTo(3);
   }
 
